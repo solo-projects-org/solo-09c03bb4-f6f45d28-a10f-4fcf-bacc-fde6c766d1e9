@@ -1,0 +1,51 @@
+{% extends "base.html" %}
+{% block content %}
+<div class="card">
+  <h2>上传新旧两份月报 XLSX</h2>
+  <p class="muted">
+    每份工作簿需包含<b>明细页</b>和<b>合计页</b>。明细页首列为水厂号，前两行为月份/指标表头；
+    合计页按编号配对，每项仅支持 <code>=SUM(明细页!矩形区域)</code>。
+    系统按“水厂号 + 月份 + 指标”核对引用范围，空值格同样算作被引用。
+  </p>
+  <form action="{{ url_for('compare') }}" method="post" enctype="multipart/form-data">
+    <div class="grid2">
+      <div>
+        <label for="old_file">旧版文件（行=水厂，列=月份/指标）</label>
+        <input id="old_file" name="old_file" type="file" accept=".xlsx" required>
+        <label for="old_orientation">旧版明细方向</label>
+        <select id="old_orientation" name="old_orientation">
+          <option value="auto" selected>自动识别（默认）</option>
+          <option value="{{ plant_rows }}">水厂在行（plant_rows）</option>
+          <option value="{{ metric_rows }}">水厂在列（metric_rows）</option>
+        </select>
+      </div>
+      <div>
+        <label for="new_file">新版文件（行列换位后）</label>
+        <input id="new_file" name="new_file" type="file" accept=".xlsx" required>
+        <label for="new_orientation">新版明细方向</label>
+        <select id="new_orientation" name="new_orientation">
+          <option value="auto" selected>自动识别（默认）</option>
+          <option value="{{ plant_rows }}">水厂在行（plant_rows）</option>
+          <option value="{{ metric_rows }}">水厂在列（metric_rows）</option>
+        </select>
+      </div>
+    </div>
+    <button type="submit">开始核对</button>
+  </form>
+</div>
+
+<div class="card">
+  <h2>核对规则与状态说明</h2>
+  <table>
+    <tr><th>状态</th><th>含义</th></tr>
+    <tr><td><span class="badge b-ok">一致</span></td><td>新旧引用展开后覆盖同一组明细键</td></tr>
+    <tr><td><span class="badge b-missing">漏计</span></td><td>旧版引用、新版未引用的明细键（新版漏掉的内容）</td></tr>
+    <tr><td><span class="badge b-extra">多计</span></td><td>新版引用、旧版未引用的明细键（新版多出的内容）</td></tr>
+    <tr><td><span class="badge b-both">漏计+多计</span></td><td>同时存在漏计和多计</td></tr>
+    <tr><td><span class="badge b-review">待复核</span></td><td>明细键不唯一、合计项缺失，或公式无法识别/引用越界</td></tr>
+  </table>
+  <p class="muted" style="margin-top:12px">
+    页面清单仅展示前 200 个键，完整清单请下载 CSV；引用范围按每 2 万格一批展开。
+  </p>
+</div>
+{% endblock %}

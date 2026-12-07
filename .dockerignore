@@ -1,0 +1,10 @@
+.git
+.gitignore
+vendor/
+instance/
+samples/generated/
+tests/
+__pycache__/
+*.pyc
+.pytest_cache/
+*.md

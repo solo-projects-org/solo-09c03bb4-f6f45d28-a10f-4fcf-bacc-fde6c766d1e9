@@ -1,0 +1,88 @@
+{% extends "base.html" %}
+{% block title %}核对结果 · 水务数仓月报模板核对{% endblock %}
+{% block content %}
+<div class="card">
+  <h2>核对概览</h2>
+  <p class="muted">
+    旧版：{{ old_name }}（明细页「{{ report.old_detail_sheet }}」，方向 {{ report.old_orientation }}）｜
+    新版：{{ new_name }}（明细页「{{ report.new_detail_sheet }}」，方向 {{ report.new_orientation }}）
+  </p>
+  <div>
+    {% for label, key in [("一致","一致"),("漏计","漏计"),("多计","多计"),
+                          ("漏计+多计","漏计+多计"),("待复核","待复核"),("新版缺项","新版缺项")] %}
+      <span class="stat"><b>{{ report.summary.get(key, 0) }}</b>{{ label }}</span>
+    {% endfor %}
+  </div>
+  <p>
+    <a href="{{ url_for('download', job_id=job_id, filename='核对概要.csv') }}">下载核对概要 CSV</a> ｜
+    <a href="{{ url_for('download', job_id=job_id, filename='漏计多计明细键.csv') }}">下载漏计/多计明细键全量 CSV</a>
+  </p>
+  <table style="margin-top:8px">
+    <tr><th>版本</th><th>唯一明细键</th><th>数据格数</th><th>空值格</th><th>重复键</th><th>非数值格</th><th>合计项数</th></tr>
+    <tr><td>旧版</td><td>{{ report.old_stats.unique_keys }}</td><td>{{ report.old_stats.data_cells }}</td>
+        <td>{{ report.old_stats.blank_cells }}</td><td>{{ report.old_stats.duplicate_keys }}</td>
+        <td>{{ report.old_stats.non_numeric }}</td><td>{{ report.old_stats.summary_items }}</td></tr>
+    <tr><td>新版</td><td>{{ report.new_stats.unique_keys }}</td><td>{{ report.new_stats.data_cells }}</td>
+        <td>{{ report.new_stats.blank_cells }}</td><td>{{ report.new_stats.duplicate_keys }}</td>
+        <td>{{ report.new_stats.non_numeric }}</td><td>{{ report.new_stats.summary_items }}</td></tr>
+  </table>
+</div>
+
+{% if report.global_warnings %}
+<div class="warn">
+  <b>全局提示：</b>
+  <ul style="margin:6px 0 0">
+    {% for w in report.global_warnings %}<li>{{ w }}</li>{% endfor %}
+  </ul>
+</div>
+{% endif %}
+
+<div class="card">
+  <h2>按合计项核对结果</h2>
+  <table>
+    <tr>
+      <th>编号</th><th>状态</th><th>引用格数<br>旧→新</th>
+      <th>新版漏计明细键（水厂号 / 月份 / 指标）</th>
+      <th>新版多计明细键</th><th>待复核原因 / 公式</th>
+    </tr>
+    {% for row in web_items %}
+    {% set item = row.item %}
+    <tr>
+      <td><b>{{ item.number }}</b></td>
+      <td><span class="badge b-{{ {'一致':'ok','漏计':'missing','多计':'extra',
+              '漏计+多计':'both','待复核':'review','新版缺项':'oldonly'}[item.status] }}">
+        {{ item.status }}</span></td>
+      <td>{{ item.old_count }} → {{ item.new_count }}</td>
+      <td>
+        {% if row.missing %}
+        <ul class="keylist">
+          {% for plant, month, metric in row.missing %}
+          <li>{{ plant }} / {{ month }} / {{ metric }}</li>
+          {% endfor %}
+        </ul>
+        {% if row.missing_truncated %}<span class="muted">仅展示前 200 条，完整见 CSV（共 {{ item.missing_keys|length }} 条）</span>{% endif %}
+        {% else %}<span class="muted">—</span>{% endif %}
+      </td>
+      <td>
+        {% if row.extra %}
+        <ul class="keylist">
+          {% for plant, month, metric in row.extra %}
+          <li>{{ plant }} / {{ month }} / {{ metric }}</li>
+          {% endfor %}
+        </ul>
+        {% if row.extra_truncated %}<span class="muted">仅展示前 200 条，完整见 CSV（共 {{ item.extra_keys|length }} 条）</span>{% endif %}
+        {% else %}<span class="muted">—</span>{% endif %}
+      </td>
+      <td>
+        {% if item.review_reasons %}
+          <ul class="keylist">{% for r in item.review_reasons %}<li>{{ r }}</li>{% endfor %}</ul>
+        {% endif %}
+        {% if item.old_formula %}<div class="muted">旧：<code>{{ item.old_formula }}</code></div>{% endif %}
+        {% if item.new_formula %}<div class="muted">新：<code>{{ item.new_formula }}</code></div>{% endif %}
+      </td>
+    </tr>
+    {% endfor %}
+  </table>
+  <p style="margin-top:16px"><a href="{{ url_for('index') }}">← 重新上传核对</a></p>
+</div>
+{% endblock %}

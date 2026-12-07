@@ -1,0 +1,16 @@
+# Python
+__pycache__/
+*.py[cod]
+.pytest_cache/
+
+# 本地依赖（容器内走 requirements.txt；本机无 pip 环境时由 get-pip 生成）
+vendor/
+
+# 运行时数据：上传的 XLSX 与生成的 CSV 报告
+instance/
+
+# 生成的样例文件（可由 samples/make_samples.py 重新生成）
+samples/generated/
+
+# 临时输出
+/tmp/
