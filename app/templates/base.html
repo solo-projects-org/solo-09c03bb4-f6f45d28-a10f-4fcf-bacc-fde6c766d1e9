@@ -3,57 +3,75 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>{% block title %}水务数仓月报模板核对{% endblock %}</title>
+  <title>{% block title %}水务数仓 · 月报口径复算（SQL 脚本）{% endblock %}</title>
   <style>
-    :root { --blue:#1f6feb; --border:#d0d7de; --bg:#f6f8fa; }
+    :root { --blue:#1f6feb; --border:#d0d7de; --bg:#f6f8fa; --red:#82071e;
+            --redbg:#ffebe9; --redborder:#ff8182; --green:#0f5323; --greenbg:#dafbe1;
+            --amber:#7d4e00; --amberbg:#fff8c5; --purple:#5b2a86; --purplebg:#f0e6ff; }
     * { box-sizing: border-box; }
     body { margin:0; font-family:"PingFang SC","Microsoft YaHei",system-ui,sans-serif;
            color:#1f2328; background:var(--bg); }
     header { background:var(--blue); color:#fff; padding:16px 28px; }
     header h1 { margin:0; font-size:20px; }
-    main { max-width:1180px; margin:24px auto; padding:0 20px; }
+    header .sub { margin-top:4px; font-size:13px; opacity:.9; }
+    main { max-width:1240px; margin:24px auto; padding:0 20px; }
     .card { background:#fff; border:1px solid var(--border); border-radius:8px;
             padding:22px 26px; margin-bottom:20px; }
     h2 { font-size:17px; margin:0 0 14px; }
+    h3 { font-size:15px; margin:18px 0 8px; }
     label { display:block; font-weight:600; margin:12px 0 6px; }
     input[type=file], select { width:100%; padding:8px; border:1px solid var(--border);
             border-radius:6px; background:#fff; }
-    button { margin-top:20px; background:var(--blue); color:#fff; border:0;
-             padding:10px 26px; border-radius:6px; font-size:15px; cursor:pointer; }
-    button:hover { background:#1858c4; }
-    .flash { background:#ffebe9; border:1px solid #ff8182; color:#82071e;
-             padding:10px 16px; border-radius:6px; margin-bottom:16px; }
+    button, .btn { display:inline-block; margin-top:20px; background:var(--blue); color:#fff;
+             border:0; padding:10px 26px; border-radius:6px; font-size:15px; cursor:pointer;
+             text-decoration:none; }
+    button:hover, .btn:hover { background:#1858c4; color:#fff; }
+    .btn.secondary { background:#fff; color:var(--blue); border:1px solid var(--blue);
+             padding:8px 18px; font-size:13px; margin:0 8px 0 0; }
+    .btn.secondary:hover { background:#eef4ff; }
+    .flash, .error-panel { background:var(--redbg); border:1px solid var(--redborder);
+             color:var(--red); padding:12px 16px; border-radius:6px; margin-bottom:16px; }
+    .error-panel h2 { color:var(--red); margin-bottom:8px; }
+    .error-panel table { margin-top:8px; }
     table { border-collapse:collapse; width:100%; font-size:13px; }
     th, td { border:1px solid var(--border); padding:7px 10px; text-align:left;
              vertical-align:top; }
-    th { background:var(--bg); }
+    th { background:var(--bg); white-space:nowrap; }
     .badge { display:inline-block; padding:2px 10px; border-radius:12px; font-weight:600;
-             white-space:nowrap; }
-    .b-ok { background:#dafbe1; color:#0f5323; }
-    .b-missing { background:#fff1e5; color:#9a3412; }
-    .b-extra { background:#fff8c5; color:#7d4e00; }
-    .b-both { background:#ffd8d5; color:#82071e; }
-    .b-review { background:#f0e6ff; color:#5b2a86; }
-    .b-oldonly { background:#d9d9d9; color:#333; }
+             white-space:nowrap; font-size:12px; }
+    .b-ok { background:var(--greenbg); color:var(--green); }
+    .b-blank { background:var(--amberbg); color:var(--amber); }
+    .b-issue { background:var(--purplebg); color:var(--purple); }
     .muted { color:#656d76; font-size:12px; }
-    .stat { display:inline-block; min-width:150px; margin:0 18px 10px 0; }
+    .stat { display:inline-block; min-width:130px; margin:0 18px 10px 0; }
     .stat b { font-size:22px; display:block; }
-    .keylist { margin:4px 0 0; padding-left:18px; }
-    .keylist li { margin-bottom:2px; }
-    code { background:var(--bg); padding:1px 5px; border-radius:4px; font-size:12px; }
+    .keylist { margin:4px 0 0; padding-left:18px; max-height:220px; overflow:auto; }
+    .keylist li { margin-bottom:2px; font-family:ui-monospace,SFMono-Regular,Menlo,monospace;
+                  font-size:12px; }
+    code { background:var(--bg); padding:1px 5px; border-radius:4px; font-size:12px;
+           font-family:ui-monospace,SFMono-Regular,Menlo,monospace; }
+    pre.sql { background:#0d1117; color:#e6edf3; padding:14px 16px; border-radius:6px;
+              font-size:12px; line-height:1.5; max-height:360px; overflow:auto;
+              white-space:pre-wrap; word-break:break-all; }
     .grid2 { display:grid; grid-template-columns:1fr 1fr; gap:18px; }
-    .warn { background:#fff8c5; border:1px solid #d4a72c; padding:10px 16px;
-            border-radius:6px; margin-bottom:16px; }
+    .warn { background:var(--amberbg); border:1px solid #d4a72c; padding:10px 16px;
+            border-radius:6px; margin-bottom:16px; font-size:13px; }
+    .value-num { font-variant-numeric:tabular-nums; font-weight:700; font-size:15px; }
+    .value-blank { color:var(--amber); font-weight:700; }
+    details { margin:6px 0; }
+    summary { cursor:pointer; font-size:12px; color:var(--blue); }
+    .links a { margin-right:16px; white-space:nowrap; }
+    .pill { font-size:11px; border:1px solid var(--border); border-radius:10px;
+            padding:1px 8px; color:#656d76; }
   </style>
 </head>
 <body>
-  <header><h1>水务数仓 · 月报模板换位核对</h1></header>
+  <header>
+    <h1>水务数仓 · 月报口径复算</h1>
+    <div class="sub">上传月报 XLSX（合计编号 + 单矩形 SUM）与本期事实 CSV（plant, month, metric, value），
+      生成可独立重跑的 SQLite 复算脚本并在网页直接执行</div>
+  </header>
   <main>
-    {% with messages = get_flashed_messages(with_categories=true) %}
-      {% for category, message in messages %}
-        <div class="flash">{{ message }}</div>
-      {% endfor %}
-    {% endwith %}
     {% block content %}{% endblock %}
   </main>
 </body>

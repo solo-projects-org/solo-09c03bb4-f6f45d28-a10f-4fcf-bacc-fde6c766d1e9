@@ -1,51 +1,87 @@
 {% extends "base.html" %}
+{% block title %}上传月报与事实 CSV · 水务数仓月报复算{% endblock %}
 {% block content %}
+{% if errors %}
+<div class="error-panel" role="alert">
+  <h2>模板校验未通过，已停止生成 SQL 脚本</h2>
+  <div>以下问题必须先修正模板；本次不会下发任何复算脚本：</div>
+  <table>
+    <tr><th style="width:110px">合计编号</th><th style="width:150px">问题类型</th><th>原因</th></tr>
+    {% for err in errors %}
+    <tr>
+      <td><b>{{ err.number or "—" }}</b></td>
+      <td>
+        {% if err.kind == "formula" %}<span class="badge b-issue">公式无法识别</span>
+        {% elif err.kind == "out_of_bounds" %}<span class="badge b-issue">引用越界</span>
+        {% elif err.kind == "duplicate_key" %}<span class="badge b-issue">引用键不唯一</span>
+        {% elif err.kind == "duplicate_number" %}<span class="badge b-issue">编号重复</span>
+        {% elif err.kind == "upload" %}<span class="badge b-issue">上传问题</span>
+        {% else %}<span class="badge b-issue">处理失败</span>{% endif %}
+      </td>
+      <td>{{ err.reason }}</td>
+    </tr>
+    {% endfor %}
+  </table>
+</div>
+{% endif %}
+
 <div class="card">
-  <h2>上传新旧两份月报 XLSX</h2>
+  <h2>上传月报模板与本期事实</h2>
   <p class="muted">
-    每份工作簿需包含<b>明细页</b>和<b>合计页</b>。明细页首列为水厂号，前两行为月份/指标表头；
-    合计页按编号配对，每项仅支持 <code>=SUM(明细页!矩形区域)</code>。
-    系统按“水厂号 + 月份 + 指标”核对引用范围，空值格同样算作被引用。
+    XLSX 需含<b>明细页</b>（表名含“明细/数据”）与<b>合计页</b>（含“合计/汇总/总计”）。
+    合计页首行为标题，编号列按“编号/序号/代码/号”识别；每个合计项只支持一条
+    <code>=SUM(明细页!单矩形)</code>（单参数、单工作表、连续矩形，单格也允许）。
+    系统把矩形展开成预期明细键 <code>(plant, month, metric)</code>，与 CSV 装入的
+    <code>facts</code> 表连接复算。
   </p>
-  <form action="{{ url_for('compare') }}" method="post" enctype="multipart/form-data">
+  <form action="{{ url_for('recalc_html') }}" method="post" enctype="multipart/form-data">
     <div class="grid2">
       <div>
-        <label for="old_file">旧版文件（行=水厂，列=月份/指标）</label>
-        <input id="old_file" name="old_file" type="file" accept=".xlsx" required>
-        <label for="old_orientation">旧版明细方向</label>
-        <select id="old_orientation" name="old_orientation">
+        <label for="template_file">月报模板 XLSX（含合计编号与 SUM 公式）</label>
+        <input id="template_file" name="template_file" type="file" accept=".xlsx" required>
+        <label for="orientation">明细页版面（默认自动识别）</label>
+        <select id="orientation" name="orientation">
           <option value="auto" selected>自动识别（默认）</option>
-          <option value="{{ plant_rows }}">水厂在行（plant_rows）</option>
-          <option value="{{ metric_rows }}">水厂在列（metric_rows）</option>
+          <option value="plant_rows">水厂在行 plant_rows（第1行月份表头、第2行指标、第3行起水厂）</option>
+          <option value="metric_rows">水厂在列 metric_rows（第1行水厂、首列月份、次列指标）</option>
         </select>
       </div>
       <div>
-        <label for="new_file">新版文件（行列换位后）</label>
-        <input id="new_file" name="new_file" type="file" accept=".xlsx" required>
-        <label for="new_orientation">新版明细方向</label>
-        <select id="new_orientation" name="new_orientation">
-          <option value="auto" selected>自动识别（默认）</option>
-          <option value="{{ plant_rows }}">水厂在行（plant_rows）</option>
-          <option value="{{ metric_rows }}">水厂在列（metric_rows）</option>
-        </select>
+        <label for="facts_file">本期事实 CSV（表头：plant,month,metric,value）</label>
+        <input id="facts_file" name="facts_file" type="file" accept=".csv,text/csv" required>
+        <p class="muted" style="margin-top:8px">
+          value 留空表示“已报但值为空”；同一键多行即重键，会让对应合计项合计值留空。
+          CSV 支持 UTF-8 / 带 BOM / GB18030 编码。
+        </p>
       </div>
     </div>
-    <button type="submit">开始核对</button>
+    <button type="submit">生成 SQL 并直接运行</button>
   </form>
 </div>
 
 <div class="card">
-  <h2>核对规则与状态说明</h2>
+  <h2>出数口径</h2>
   <table>
-    <tr><th>状态</th><th>含义</th></tr>
-    <tr><td><span class="badge b-ok">一致</span></td><td>新旧引用展开后覆盖同一组明细键</td></tr>
-    <tr><td><span class="badge b-missing">漏计</span></td><td>旧版引用、新版未引用的明细键（新版漏掉的内容）</td></tr>
-    <tr><td><span class="badge b-extra">多计</span></td><td>新版引用、旧版未引用的明细键（新版多出的内容）</td></tr>
-    <tr><td><span class="badge b-both">漏计+多计</span></td><td>同时存在漏计和多计</td></tr>
-    <tr><td><span class="badge b-review">待复核</span></td><td>明细键不唯一、合计项缺失，或公式无法识别/引用越界</td></tr>
+    <tr><th style="width:150px">情形</th><th>逐项结果行为</th></tr>
+    <tr><td>齐报、无重键</td><td>返回合计值 <code>SUM(value)</code>；所有值为空时合计为 <b>0</b>。</td></tr>
+    <tr><td>缺报键</td><td>预期键在 facts 中无任何行（空值行也算已报）；该项合计值<b>留空（NULL）</b>，缺报键数如实计数。</td></tr>
+    <tr><td>重键</td><td>预期键在 facts 中出现多行；该项合计值<b>留空（NULL）</b>，重键数按被重的预期键个数计（另给多出行数）。</td></tr>
+    <tr><td>部分项异常</td><td>缺报/重键只影响对应合计项，其余项照常出数。</td></tr>
+    <tr><td>模板三类硬错误</td><td>公式无法识别、引用越界、引用键不唯一（或编号重复）时，指出合计编号并<b>停止生成脚本</b>。</td></tr>
   </table>
-  <p class="muted" style="margin-top:12px">
-    页面清单仅展示前 200 个键，完整清单请下载 CSV；引用范围按每 2 万格一批展开。
+  <h3>脚本脱离网页/工作簿重跑</h3>
+  <p class="muted">
+    下载的 <code>月报复算脚本.sql</code> 内嵌全部预期键，只依赖 SQLite 的
+    <code>facts(plant, month, metric, value)</code> 表。换一批 facts 后：
+  </p>
+  <pre class="sql">python tools/load_facts.py 新一期事实.csv facts.db
+sqlite3 -header -column facts.db &lt; 月报复算脚本.sql
+# 没有 sqlite3 CLI 时：
+python tools/run_sql.py facts.db 月报复算脚本.sql</pre>
+  <p class="muted">
+    规模：单个合计项可引用十万格以上，多个合计项可共用大片明细；脚本用集合式
+    <code>GROUP BY/JOIN</code> 一次算完全部项，预期键按每 500 行一批写入。
+    也提供 JSON 接口 <code>POST /api/recalc</code>（同样的 multipart 字段）。
   </p>
 </div>
 {% endblock %}

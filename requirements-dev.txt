@@ -1,0 +1,6 @@
+# 运行时依赖（与 Dockerfile / requirements.txt 一致）
+-r requirements.txt
+
+# 本地测试与校验
+pytest==9.2.0
+pyyaml==6.0.2

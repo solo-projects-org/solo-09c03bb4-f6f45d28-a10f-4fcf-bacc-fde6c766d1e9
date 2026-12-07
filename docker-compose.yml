@@ -1,18 +1,20 @@
 services:
   web:
     build: .
-    image: water-warehouse-check:latest
-    container_name: water-warehouse-check
+    image: monthly-report-recalc:latest
+    container_name: monthly-report-recalc
     ports:
       - "8000:8000"
     environment:
       # 生产部署请改成固定随机串，例如 openssl rand -hex 32
       APP_SECRET_KEY: "change-me-in-production"
+      # 容器内实例目录（任务产物/SQLite），与命名卷对应
+      APP_INSTANCE_DIR: /app/instance
     volumes:
       - app_instance:/app/instance
     restart: unless-stopped
     healthcheck:
-      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/')"]
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/healthz')"]
       interval: 30s
       timeout: 5s
       retries: 3

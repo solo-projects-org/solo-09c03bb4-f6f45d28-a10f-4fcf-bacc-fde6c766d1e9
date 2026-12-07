@@ -44,8 +44,14 @@ def make_plant_rows_wb(path: str, *, detail: dict, plants, months, metrics,
 
     summary = wb.create_sheet(summary_title)
     summary.append(["编号", "名称", "公式"])
-    for number, formula in summary_rows:
-        summary.append([number, f"项{number}", formula])
+    for row in summary_rows:
+        # 兼容 (编号, 公式) 与 (编号, 名称, 公式) 两种写法
+        if len(row) == 3:
+            number, name, formula = row
+        else:
+            number, formula = row
+            name = f"项{number}"
+        summary.append([number, name, formula])
     wb.save(path)
     return wb
 
@@ -81,7 +87,12 @@ def make_metric_rows_wb(path: str, *, detail: dict, plants, months, metrics,
 
     summary = wb.create_sheet(summary_title)
     summary.append(["编号", "名称", "公式"])
-    for number, formula in summary_rows:
-        summary.append([number, f"项{number}", formula])
+    for row in summary_rows:
+        if len(row) == 3:
+            number, name, formula = row
+        else:
+            number, formula = row
+            name = f"项{number}"
+        summary.append([number, name, formula])
     wb.save(path)
     return wb, pos
